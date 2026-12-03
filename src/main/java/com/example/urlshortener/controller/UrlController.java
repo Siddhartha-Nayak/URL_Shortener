@@ -2,6 +2,7 @@ package com.example.urlshortener.controller;
 
 import com.example.urlshortener.model.UrlRequest;
 import com.example.urlshortener.service.UrlService;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -11,6 +12,9 @@ import java.net.URI;
 public class UrlController {
 
     private final UrlService service;
+
+    @Value("${app.base-url}")
+    private String baseUrl;
 
     public UrlController(UrlService service) {
         this.service = service;
@@ -31,7 +35,7 @@ public class UrlController {
         }
 
         String code = service.shorten(url);
-        return ResponseEntity.ok("http://localhost:8080/" + code);
+        return ResponseEntity.ok(baseUrl + "/" + code);
     }
 
     @GetMapping("/{code}")

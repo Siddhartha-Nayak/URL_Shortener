@@ -1,25 +1,40 @@
 package com.example.urlshortener.service;
 
+import com.example.urlshortener.entity.UrlEntity;
+import com.example.urlshortener.repository.UrlRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
-import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 public class UrlService {
 
-    private final Map<String, String> urls = new ConcurrentHashMap<>();
+    private final UrlRepository repository;
+
+    public UrlService(UrlRepository repository) {
+        this.repository = repository;
+    }
 
     public String shorten(String url) {
-        String code;
-        do {
-            code = UUID.randomUUID().toString().substring(0, 8);
-        } while (urls.putIfAbsent(code, url) != null);
-        return code;
+        for (int attempt = 0; attempt < 5; attempt++) {
+            String code = UUID.randomUUID().toString().substring(0, 8);
+            UrlEntity entity = new UrlEntity(code, url);
+            try {
+                repository.saveAndFlush(entity);
+                return code;
+            } catch (DataIntegrityViolationException e) {
+                if (repository.findByShortCode(code).isEmpty()) {
+                    throw e;
+                }
+            }
+        }
+        throw new IllegalStateException("Unable to generate unique short code");
     }
 
     public String getUrl(String code) {
-        return urls.get(code);
+        return repository.findByShortCode(code)
+                .map(UrlEntity::getOriginalUrl)
+                .orElse(null);
     }
 }
