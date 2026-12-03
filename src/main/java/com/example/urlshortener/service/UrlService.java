@@ -2,10 +2,8 @@ package com.example.urlshortener.service;
 
 import com.example.urlshortener.entity.UrlEntity;
 import com.example.urlshortener.repository.UrlRepository;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
-
-import java.util.UUID;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class UrlService {
@@ -16,22 +14,20 @@ public class UrlService {
         this.repository = repository;
     }
 
+    /**
+     * 1. Insert the URL -> PostgreSQL assigns an auto-increment id.
+     * 2. Encode that id in Base62 -> unique short code (e.g. 125 -> "21").
+     * Ids are unique, so codes are unique: no collisions, no retries.
+     */
+    @Transactional
     public String shorten(String url) {
-        for (int attempt = 0; attempt < 5; attempt++) {
-            String code = UUID.randomUUID().toString().substring(0, 8);
-            UrlEntity entity = new UrlEntity(code, url);
-            try {
-                repository.saveAndFlush(entity);
-                return code;
-            } catch (DataIntegrityViolationException e) {
-                if (repository.findByShortCode(code).isEmpty()) {
-                    throw e;
-                }
-            }
-        }
-        throw new IllegalStateException("Unable to generate unique short code");
+        UrlEntity entity = repository.saveAndFlush(new UrlEntity(url));
+        String code = Base62.encode(entity.getId());
+        entity.setShortCode(code);
+        return code;
     }
 
+    @Transactional(readOnly = true)
     public String getUrl(String code) {
         return repository.findByShortCode(code)
                 .map(UrlEntity::getOriginalUrl)
